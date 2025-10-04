@@ -1,84 +1,288 @@
-# ExesManen – Expense Approval System
+# FinFlow - Professional Expense Management System
 
-## Overview
-ExesManen is a full-stack MERN-style expense approval platform that ships with a Vite-powered React client, and an Express + TypeScript API with shared Zod schemas.
+🚀 **Full-stack MERN application** with hierarchical approval workflows, OCR receipt scanning, real-time currency conversion, and beautiful dark/light mode UI.
 
-## Prerequisites
-- Node.js 20 or newer (v22+ tested)
-- npm 10+
+---
 
-## Initial Setup
+## ✨ Features
+
+### 🎨 **Modern UI/UX**
+- Professional dark & light themes with smooth transitions
+- Purple gradient accent colors
+- Fully responsive design
+- Beautiful animations and micro-interactions
+- Glassmorphism effects
+
+### 🔐 **Authentication & Authorization**
+- JWT-based authentication
+- Role-based access control (Admin, Manager, Employee, Finance, Director)
+- Persistent auth state with Zustand
+
+### 📊 **Expense Management**
+- **Employee**: Submit expenses, view submission history with full approval chains
+- **Manager/Finance/Director**: Approve or reject pending expenses with comments
+- **Admin**: User management, approval rules configuration, analytics dashboard
+
+### 🤖 **OCR Receipt Scanning**
+- Auto-extract amount, date, vendor from receipt images
+- Powered by Tesseract.js
+- One-click expense creation from scanned data
+
+### 💱 **Real-time Currency Conversion**
+- Auto-convert expenses to company base currency
+- Uses exchangerate-api with caching
+- Supports all major currencies
+
+### 🔄 **Hierarchical Approval Workflow**
+- Sequential step-by-step approval process
+- Multiple approval rules: **Percentage**, **Specific Approver**, **Hybrid**, **Unanimous**
+- Manager-first approval option
+- Full audit trail
+
+### 📈 **Analytics & Reporting**
+- Real-time expense statistics
+- Visual charts (status distribution, category breakdown)
+- CSV export for reporting
+
+---
+
+## 🛠 Tech Stack
+
+### Backend
+- **Node.js** + **Express** - REST API
+- **MongoDB** + **Mongoose** - Database
+- **JWT** - Authentication
+- **Bcrypt** - Password hashing
+- **Tesseract.js** - OCR
+- **Axios** - External API calls
+
+### Frontend
+- **React 18** - UI library
+- **Vite** - Build tool
+- **Tailwind CSS v3** - Styling
+- **React Router** - Navigation
+- **Zustand** - State management
+- **Recharts** - Data visualization
+- **Lucide React** - Icons
+- **React Hot Toast** - Notifications
+
+---
+
+## 🚀 Quick Start
+
+### Prerequisites
+- Node.js 18+
+- MongoDB Atlas account (or local MongoDB)
+
+### 1. Clone & Install
+
 ```bash
+cd finflow
+
+# Backend
+cd backend
+npm install
+
+# Frontend (new terminal)
+cd ../frontend
 npm install
 ```
 
-## Environment Variables
-Create a `.env` file in the project root to override defaults as needed:
+### 2. Environment Setup
 
-```bash
-PORT=8080          # Change if 8080 is in use locally
-JWT_SECRET=change-me
-MONGODB_URI=mongodb+srv://...
-MONGODB_DB=expesmane
+**Backend** (`backend/.env`):
+```env
+PORT=4000
+MONGO_URI=mongodb+srv://mhetmodi_db_user:eKkpl8EVTarWjbko@cluster0.smot8y4.mongodb.net/finflow
+JWT_SECRET=your_secret_key_here
+CLIENT_ORIGIN=http://localhost:5173
+OCR_ENABLED=true
 ```
 
-> The server falls back to an in-memory data store when a database is not configured, so you can explore the app without provisioning Mongo.
+**Frontend** (`frontend/.env`):
+```env
+VITE_API_URL=http://localhost:4000/api
+```
 
-## Running in Development
+### 3. Seed Database (Optional)
+
 ```bash
+cd backend
+npm run seed
+```
+
+Creates sample company, users, and approval rules.
+
+### 4. Run Development Servers
+
+**Terminal 1 - Backend**:
+```bash
+cd backend
 npm run dev
 ```
+API runs on http://localhost:4000
 
-This boots both the Express API (defaulting to port `8080`) and the Vite dev server (on port `8081`) in parallel. If you want to run just one side, use `npm run dev:server` or `npm run dev:client`. Should port `8080` be occupied, set `PORT` to a free value before starting, for example `PORT=5000 npm run dev`.
-
-### Use MongoDB (preferred)
-
-1. Set `MONGODB_URI` (and optionally `MONGODB_DB`) in `.env`.
-2. Start the app. The server automatically uses Mongo when `MONGODB_URI` is present.
-3. No migrations required.
-
-Notes:
-- By default (no env), API uses in-memory storage (resets on restart).
-- Uploaded receipts are still stored on local disk under `uploads/`; for durability, use S3/GCS.
-## Building for Production
+**Terminal 2 - Frontend**:
 ```bash
+cd frontend
+npm run dev
+```
+App runs on http://localhost:5173
+
+---
+
+## 📱 Usage
+
+### 1. Company Signup
+- Navigate to http://localhost:5173/signup
+- Create a company account (admin user)
+- Auto-derives default currency from selected country
+
+### 2. Add Users (Admin)
+- Go to **Users** page
+- Create employees, managers, finance, directors
+- Set manager hierarchy and approver flags
+
+### 3. Configure Approval Rules (Admin)
+- Go to **Rules** page
+- Define sequential approval steps
+- Set rule types per step (percentage, specific approver, etc.)
+
+### 4. Submit Expense (Employee)
+- Go to **Submit Expense**
+- Scan receipt with OCR or enter manually
+- Submit for approval
+
+### 5. Approve/Reject (Manager/Finance/Director)
+- Go to **Pending Approvals**
+- Review expense details
+- Add comments and approve/reject
+
+### 6. Track & Analyze (Admin/Manager)
+- View real-time dashboard
+- Export CSV reports
+- Monitor approval chains
+
+---
+
+## 📁 Project Structure
+
+```
+finflow/
+├── backend/
+│   ├── src/
+│   │   ├── controllers/     # Request handlers
+│   │   ├── models/          # Mongoose schemas
+│   │   ├── routes/          # API routes
+│   │   ├── services/        # Business logic (approval engine, FX, OCR)
+│   │   ├── middlewares/     # Auth, role checks
+│   │   ├── utils/           # Logger, helpers
+│   │   ├── config.js        # Environment config
+│   │   ├── db.js            # MongoDB connection
+│   │   ├── index.js         # Express app
+│   │   └── seed.js          # Database seeder
+│   ├── tests/               # Unit tests
+│   └── uploads/             # Receipt images
+│
+└── frontend/
+    ├── src/
+    │   ├── components/      # Reusable UI components
+    │   ├── pages/           # Page components (Auth, Employee, Manager, Admin)
+    │   ├── services/        # API integration
+    │   ├── stores/          # Zustand state management
+    │   ├── App.jsx          # Main app + routing
+    │   └── index.css        # Global styles + Tailwind
+    └── tailwind.config.js   # Theme customization
+```
+
+---
+
+## 🔑 API Endpoints
+
+### Authentication
+- `POST /api/auth/company-signup` - Create company + admin
+- `POST /api/auth/login` - User login
+
+### Users
+- `GET /api/users/me` - Get current user
+- `POST /api/users` - Create user (admin)
+- `GET /api/users` - List users (admin)
+
+### Company
+- `GET /api/company/countries-currencies` - Get countries & currencies
+- `POST /api/company/rules` - Create approval rule (admin)
+- `GET /api/company/rules` - List approval rules (admin)
+
+### Expenses
+- `POST /api/expenses` - Submit expense
+- `GET /api/expenses/mine` - Employee's expenses
+- `GET /api/expenses/pending` - Pending approvals for current user
+- `POST /api/expenses/:id/act` - Approve/reject expense
+- `PUT /api/expenses/:id/override` - Admin override
+- `POST /api/expenses/ocr` - Upload receipt for OCR
+- `POST /api/expenses/ocr/create` - Create expense from OCR data
+- `GET /api/expenses/stats` - Company statistics (admin/manager/finance)
+- `GET /api/expenses/export/csv` - Export CSV (admin/manager/finance)
+
+---
+
+## 🎨 Theme Customization
+
+Edit `frontend/tailwind.config.js` to customize:
+- Colors (primary, dark mode)
+- Fonts
+- Animations
+- Shadows and effects
+
+---
+
+## 🧪 Testing
+
+```bash
+cd backend
+npm test
+```
+
+Runs Jest tests for approval engine logic.
+
+---
+
+## 🚢 Production Deployment
+
+### Backend
+1. Set `NODE_ENV=production`
+2. Use strong `JWT_SECRET`
+3. Enable MongoDB Atlas IP whitelist
+4. Deploy to Heroku/Railway/DigitalOcean
+
+### Frontend
+```bash
+cd frontend
 npm run build
 ```
+Deploy `dist/` folder to Vercel/Netlify/Cloudflare Pages
 
-Outputs the client bundle to `dist/public` and the server bundle to `dist/index.js`.
+---
 
-## Type Checking
-```bash
-npm run check
-```
+## 📝 License
 
-Runs `tsc` in no-emit mode against the server, client, and shared code.
+Proprietary
 
-## Demo Data & Credentials
-The development server seeds an in-memory dataset on startup so the dashboards feel realistic. All demo accounts share the password `12345678`.
+---
 
-| Role    | Email                  | Notes |
-|---------|------------------------|-------|
-| Admin   | `adminuser1@gmail.com` | Full admin dashboard access |
-| Admin   | `adminuser2@gmail.com` | Alternate admin account |
-| Manager | `manager1@gmail.com`   | Approves North America team |
-| Manager | `manager2@gmail.com`   | Approves Marketing team |
-| Employee| `employee1@gmail.com`  | Has approved & pending expenses |
-| Employee| `employee2@gmail.com`  | Mix of approved and draft expenses |
-| Employee| `employee3@gmail.com`  | Shows rejected expense scenario |
-| Employee| `employee4@gmail.com`  | Demonstrates pending workflow |
+## 🙏 Acknowledgments
 
-Employees land on the expense upload screen (`/employee/create`) so you can test receipt uploads, OCR, and submissions immediately.
+- Tailwind CSS for the amazing utility-first framework
+- Recharts for beautiful data visualizations
+- Tesseract.js for OCR capabilities
+- ExchangeRate API & RestCountries API for external data
 
-## Project Structure
-- `client/` – React 18 + Tailwind front-end
-- `server/` – Express API, middleware, and services
-- `shared/` – Reusable types and schemas shared between client and server
+---
 
-## Next Steps
-- Move receipt storage to S3/GCS for durability
-- Add authentication UI for the remaining flows (user invites, password reset)
-- Implement integration tests for critical approval workflows
-- Introduce feature flags or seed data scripts to demo the platform quickly
+## 📧 Support
 
-Enjoy hacking on ExesManen locally!
+For issues or questions, please contact the development team.
+
+---
+
+**Built with ❤️ using MERN Stack**
