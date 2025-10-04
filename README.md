@@ -165,35 +165,6 @@ App runs on http://localhost:5173
 
 ---
 
-## 📁 Project Structure
-
-```
-finflow/
-├── backend/
-│   ├── src/
-│   │   ├── controllers/     # Request handlers
-│   │   ├── models/          # Mongoose schemas
-│   │   ├── routes/          # API routes
-│   │   ├── services/        # Business logic (approval engine, FX, OCR)
-│   │   ├── middlewares/     # Auth, role checks
-│   │   ├── utils/           # Logger, helpers
-│   │   ├── config.js        # Environment config
-│   │   ├── db.js            # MongoDB connection
-│   │   ├── index.js         # Express app
-│   │   └── seed.js          # Database seeder
-│   ├── tests/               # Unit tests
-│   └── uploads/             # Receipt images
-│
-└── frontend/
-    ├── src/
-    │   ├── components/      # Reusable UI components
-    │   ├── pages/           # Page components (Auth, Employee, Manager, Admin)
-    │   ├── services/        # API integration
-    │   ├── stores/          # Zustand state management
-    │   ├── App.jsx          # Main app + routing
-    │   └── index.css        # Global styles + Tailwind
-    └── tailwind.config.js   # Theme customization
-```
 
 ---
 
