@@ -19,16 +19,29 @@ export async function convertCurrency(
   amount: number
 ): Promise<ConversionResult> {
   try {
-    const response = await axios.get(`${EXCHANGE_API_BASE}/${from}`);
-    const rates = response.data.rates;
-    
+    const key = `${from}`.toUpperCase();
+    // basic in-memory cache for 1 hour
+    const now = Date.now();
+    const g: any = globalThis as any;
+    g.__ratesCache = g.__ratesCache || new Map<string, { at: number; rates: Record<string, number> }>();
+    const cached = g.__ratesCache.get(key);
+    let rates: Record<string, number>;
+
+    if (cached && now - cached.at < 60 * 60 * 1000) {
+      rates = cached.rates;
+    } else {
+      const response = await axios.get(`${EXCHANGE_API_BASE}/${from}`);
+      rates = response.data.rates;
+      g.__ratesCache.set(key, { at: now, rates });
+    }
+
     if (!rates[to]) {
       throw new Error(`Currency ${to} not found in rates`);
     }
-    
+
     const rate = rates[to];
     const converted = amount * rate;
-    
+
     return { converted, rate };
   } catch (error) {
     console.error('Currency conversion error:', error);
@@ -52,12 +65,12 @@ export async function getCountryCurrency(countryName: string): Promise<string> {
     const country = countries.find(
       (c) => c.name.common.toLowerCase() === countryName.toLowerCase()
     );
-    
+
     if (country && country.currencies) {
       const currencyCode = Object.keys(country.currencies)[0];
       return currencyCode;
     }
-    
+
     return 'USD';
   } catch (error) {
     console.error('Error getting country currency:', error);

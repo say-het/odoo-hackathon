@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'wouter';
-import { 
-  HomeIcon, 
-  DocumentTextIcon, 
-  UsersIcon, 
+import {
+  HomeIcon,
+  DocumentTextIcon,
+  UsersIcon,
   CheckCircleIcon,
   ArrowRightOnRectangleIcon,
   Bars3Icon,
@@ -31,9 +31,11 @@ export function AppShell({ children }: AppShellProps) {
       { name: 'Dashboard', href: '/admin', icon: HomeIcon },
       { name: 'Users', href: '/admin/users', icon: UsersIcon },
       { name: 'All Expenses', href: '/admin/expenses', icon: DocumentTextIcon },
+      { name: 'Approvals', href: '/manager/approvals/table', icon: CheckCircleIcon },
     ],
     manager: [
       { name: 'Approvals', href: '/manager/approvals', icon: CheckCircleIcon },
+      { name: 'Approvals (Table)', href: '/manager/approvals/table', icon: DocumentTextIcon },
       { name: 'My Expenses', href: '/employee/expenses', icon: DocumentTextIcon },
     ],
     employee: [
@@ -64,8 +66,8 @@ export function AppShell({ children }: AppShellProps) {
               <Link key={item.name} href={item.href}>
                 <a className={cn(
                   "flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors hover-elevate",
-                  isActive 
-                    ? "bg-sidebar-accent text-sidebar-accent-foreground" 
+                  isActive
+                    ? "bg-sidebar-accent text-sidebar-accent-foreground"
                     : "text-sidebar-foreground"
                 )}
                 data-testid={`link-${item.name.toLowerCase().replace(' ', '-')}`}
@@ -120,7 +122,7 @@ export function AppShell({ children }: AppShellProps) {
               <Bars3Icon className="h-5 w-5" />
             )}
           </Button>
-          
+
           <ThemeToggle />
         </header>
 

@@ -1,104 +1,91 @@
-import { pgTable, text, varchar, integer, decimal, timestamp, boolean, jsonb } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
-import { sql } from "drizzle-orm";
 
-export const companies = pgTable("companies", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  name: text("name").notNull(),
-  country: text("country").notNull(),
-  baseCurrency: text("base_currency").notNull(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
+// Zod-only schemas and TypeScript types
+
+// Company
+export const companySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  country: z.string(),
+  baseCurrency: z.string(),
+  createdAt: z.date(),
 });
-
-export const users = pgTable("users", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  companyId: varchar("company_id").references(() => companies.id).notNull(),
-  email: text("email").notNull().unique(),
-  password: text("password").notNull(),
-  name: text("name").notNull(),
-  role: text("role").notNull(),
-  managerId: varchar("manager_id"),
-  avatar: text("avatar"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
-
-export const expenses = pgTable("expenses", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: varchar("user_id").references(() => users.id).notNull(),
-  companyId: varchar("company_id").references(() => companies.id).notNull(),
-  subject: text("subject").notNull(),
-  description: text("description"),
-  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
-  currency: text("currency").notNull(),
-  category: text("category").notNull(),
-  date: timestamp("date").notNull(),
-  status: text("status").notNull().default('draft'),
-  receiptUrl: text("receipt_url"),
-  receiptName: text("receipt_name"),
-  isManagerApprover: boolean("is_manager_approver").default(false),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
-
-export const approvalRules = pgTable("approval_rules", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  expenseId: varchar("expense_id").references(() => expenses.id).notNull(),
-  sequence: jsonb("sequence").$type<string[]>(),
-  percentageRule: jsonb("percentage_rule").$type<{ threshold: number }>(),
-  specificApproverRule: jsonb("specific_approver_rule").$type<{ userId: string }>(),
-  currentStep: integer("current_step").default(0),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
-
-export const approvalLogs = pgTable("approval_logs", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  expenseId: varchar("expense_id").references(() => expenses.id).notNull(),
-  approverId: varchar("approver_id").references(() => users.id).notNull(),
-  action: text("action").notNull(),
-  comment: text("comment"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
-
-export const insertCompanySchema = createInsertSchema(companies).omit({
-  id: true,
-  createdAt: true,
-});
-
-export const insertUserSchema = createInsertSchema(users).omit({
-  id: true,
-  createdAt: true,
-});
-
-export const insertExpenseSchema = createInsertSchema(expenses).omit({
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-  status: true,
-});
-
-export const insertApprovalRuleSchema = createInsertSchema(approvalRules).omit({
-  id: true,
-  createdAt: true,
-  currentStep: true,
-});
-
-export const insertApprovalLogSchema = createInsertSchema(approvalLogs).omit({
-  id: true,
-  createdAt: true,
-});
-
-export type Company = typeof companies.$inferSelect;
+export const insertCompanySchema = companySchema.omit({ id: true, createdAt: true });
+export type Company = z.infer<typeof companySchema>;
 export type InsertCompany = z.infer<typeof insertCompanySchema>;
 
-export type User = typeof users.$inferSelect;
+// User
+export const userSchema = z.object({
+  id: z.string(),
+  companyId: z.string(),
+  email: z.string().email(),
+  password: z.string(),
+  name: z.string(),
+  role: z.enum(["admin", "manager", "employee"]).or(z.string()),
+  managerId: z.string().nullable(),
+  avatar: z.string().nullable(),
+  // Payment details for reimbursements (optional)
+  paymentBankName: z.string().nullable().optional(),
+  paymentAccountNumber: z.string().nullable().optional(),
+  paymentIFSCOrSWIFT: z.string().nullable().optional(),
+  paymentUPI: z.string().nullable().optional(),
+  createdAt: z.date(),
+});
+export const insertUserSchema = userSchema.omit({ id: true, createdAt: true });
+export type User = z.infer<typeof userSchema>;
 export type InsertUser = z.infer<typeof insertUserSchema>;
 
-export type Expense = typeof expenses.$inferSelect;
+// Expense
+export const expenseSchema = z.object({
+  id: z.string(),
+  userId: z.string(),
+  companyId: z.string(),
+  subject: z.string(),
+  description: z.string().nullable(),
+  amount: z.string(), // keep string to match app usage
+  currency: z.string(),
+  category: z.string(),
+  date: z.date(),
+  status: z.enum(["draft", "pending", "approved", "rejected"]).or(z.string()),
+  receiptUrl: z.string().nullable(),
+  receiptName: z.string().nullable(),
+  isManagerApprover: z.boolean().nullable(),
+  createdAt: z.date(),
+  updatedAt: z.date(),
+});
+export const insertExpenseSchema = expenseSchema.omit({ id: true, createdAt: true, updatedAt: true, status: true });
+export type Expense = z.infer<typeof expenseSchema>;
 export type InsertExpense = z.infer<typeof insertExpenseSchema>;
 
-export type ApprovalRule = typeof approvalRules.$inferSelect;
+// Approval Rule
+export const approvalRuleSchema = z.object({
+  id: z.string(),
+  expenseId: z.string(),
+  // sequence is now an array of steps; each step can have multiple approvers and a rule
+  sequence: z.array(z.object({
+    approverIds: z.array(z.string()),
+    rule: z.object({
+      type: z.enum(['percentage', 'specific', 'hybrid', 'unanimous']).or(z.string()),
+      threshold: z.number().nullable().optional(), // used for percentage
+      specificApproverId: z.string().nullable().optional(),
+    }).nullable(),
+  })).nullable(),
+  currentStep: z.number().nullable().optional(),
+  createdAt: z.date(),
+});
+export const insertApprovalRuleSchema = approvalRuleSchema.omit({ id: true, createdAt: true });
+export type ApprovalRule = z.infer<typeof approvalRuleSchema>;
 export type InsertApprovalRule = z.infer<typeof insertApprovalRuleSchema>;
 
-export type ApprovalLog = typeof approvalLogs.$inferSelect;
+// Approval Log
+export const approvalLogSchema = z.object({
+  id: z.string(),
+  expenseId: z.string(),
+  approverId: z.string(),
+  action: z.string(),
+  comment: z.string().nullable(),
+  createdAt: z.date(),
+});
+export const insertApprovalLogSchema = approvalLogSchema.omit({ id: true, createdAt: true });
+export type ApprovalLog = z.infer<typeof approvalLogSchema>;
 export type InsertApprovalLog = z.infer<typeof insertApprovalLogSchema>;

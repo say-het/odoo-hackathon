@@ -1,8 +1,8 @@
 import { motion } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
-import { 
-  UsersIcon, 
-  DocumentTextIcon, 
+import {
+  UsersIcon,
+  DocumentTextIcon,
   CheckCircleIcon,
   ClockIcon,
   ArrowDownTrayIcon,
@@ -38,7 +38,7 @@ export default function AdminDashboard() {
       if (e.status !== 'approved') return false;
       const expenseDate = new Date(e.createdAt);
       const now = new Date();
-      return expenseDate.getMonth() === now.getMonth() && 
+      return expenseDate.getMonth() === now.getMonth() &&
              expenseDate.getFullYear() === now.getFullYear();
     }).length,
   };
@@ -50,8 +50,12 @@ export default function AdminDashboard() {
     { label: 'Approved This Month', value: stats.approvedThisMonth.toString(), icon: CheckCircleIcon, color: 'text-green-600' },
   ];
 
-  const handleExport = () => {
-    exportApi.downloadExcel();
+  const handleExport = async () => {
+    try {
+      await exportApi.downloadExcel();
+    } catch (e) {
+      alert('Failed to export. Please ensure you are logged in as admin.');
+    }
   };
 
   if (expensesLoading || usersLoading) {

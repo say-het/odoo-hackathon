@@ -48,7 +48,10 @@
 
   --popover-border: 214 20% 86%;
 
+  /* Primary brand hue: teal; introduce accent gradient tokens */
   --primary: 188 94% 42%;
+  --primary-2: 271 81% 56%; /* purple */
+  --primary-3: 38 92% 50%;  /* amber */
 
   --primary-foreground: 0 0% 100%;
 
@@ -75,6 +78,7 @@
   --chart-3: 271 81% 56%;
   --chart-4: 162 73% 46%;
   --chart-5: 28 80% 52%;
+  --glass: rgba(255, 255, 255, 0.6);
 
   --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-serif: Georgia, serif;
@@ -167,6 +171,9 @@
   --popover-border: 218 26% 19%;
 
   --primary: 188 94% 42%;
+  --primary-2: 271 81% 70%;
+  --primary-3: 38 92% 65%;
+  --glass: rgba(0, 0, 0, 0.25);
 
   --primary-foreground: 0 0% 100%;
 

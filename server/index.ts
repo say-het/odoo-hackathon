@@ -1,6 +1,10 @@
+import "dotenv/config";
 import express, { type Request, Response, NextFunction } from "express";
+import type { ListenOptions } from "net";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
+import { storage, MongoStorage } from "./storage";
+import { seedDemoData } from "./seed";
 
 const app = express();
 app.use(express.json());
@@ -39,6 +43,16 @@ app.use((req, res, next) => {
 (async () => {
   const server = await registerRoutes(app);
 
+  if (app.get("env") !== "production") {
+    await seedDemoData(storage);
+  }
+
+  if (storage instanceof MongoStorage) {
+    log("storage: MongoDB (Mongoose)");
+  } else {
+    log("storage: In-memory (non-persistent)");
+  }
+
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
     const message = err.message || "Internal Server Error";
@@ -60,12 +74,17 @@ app.use((req, res, next) => {
   // Other ports are firewalled. Default to 5000 if not specified.
   // this serves both the API and the client.
   // It is the only port that is not firewalled.
-  const port = parseInt(process.env.PORT || '5000', 10);
-  server.listen({
+  const port = parseInt(process.env.PORT || "8080", 10);
+  const listenOptions: ListenOptions & { reusePort?: boolean } = {
     port,
     host: "0.0.0.0",
-    reusePort: true,
-  }, () => {
+  };
+
+  if (process.env.REPL_ID) {
+    listenOptions.reusePort = true;
+  }
+
+  server.listen(listenOptions, () => {
     log(`serving on port ${port}`);
   });
 })();

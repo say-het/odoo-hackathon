@@ -67,9 +67,8 @@ Preferred communication style: Simple, everyday language.
 ### Data Storage
 
 **Database**
-- **PostgreSQL** via Neon serverless driver (`@neondatabase/serverless`)
-- **Drizzle ORM** for type-safe database operations and migrations
-- Schema-first design with Zod validation integration
+- **MongoDB** via Mongoose for persistence
+- Zod for shared schema validation across server and client
 
 **Data Models**
 - **Companies**: Multi-tenant support with base currency configuration
@@ -80,7 +79,7 @@ Preferred communication style: Simple, everyday language.
 
 **In-Memory Fallback**
 - `MemStorage` implementation for development/testing without database dependency
-- Implements same `IStorage` interface as Drizzle-based storage
+- Implements the same `IStorage` interface as the Mongo-based storage
 
 ### External Dependencies
 
@@ -94,17 +93,12 @@ Preferred communication style: Simple, everyday language.
 - Conversion rate tracking and display in approval workflows
 
 **Replit Integration**
-- Vite plugins for Replit-specific features:
-  - `@replit/vite-plugin-runtime-error-modal` for enhanced error display
-  - `@replit/vite-plugin-cartographer` for code navigation
-  - `@replit/vite-plugin-dev-banner` for development environment indicators
-- Development/production environment detection via `NODE_ENV` and `REPL_ID`
+- Standard Vite dev server works on Replit. No special plugins required.
 
 **Build & Development Tools**
 - **TypeScript** for type safety across the entire codebase
 - **ESBuild** for fast server-side bundling in production
 - **tsx** for TypeScript execution in development
-- **Drizzle Kit** for database schema management and migrations
 - Shared types between client and server via `@shared` path alias
 
 **Key API Endpoints**

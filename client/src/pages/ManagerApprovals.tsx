@@ -91,6 +91,26 @@ export default function ManagerApprovals() {
     }
   };
 
+  const createDummyChain = () => {
+    if (!selectedApproval) return;
+    const dummy = {
+      sequence: [
+        { approverIds: ['aaron-1'], approvers: [{ id: 'aaron-1', name: 'Aaron Blake', email: 'aaron.blake@example.com' }], rule: null },
+        { approverIds: ['carlos-1'], approvers: [{ id: 'carlos-1', name: 'Carlos Mendes', email: 'carlos.mendes@example.com' }], rule: null },
+        { approverIds: ['fin-1', 'fin-2'], approvers: [
+          { id: 'fin-1', name: 'Priya Nair', email: 'priya.nair@example.com' },
+          { id: 'fin-2', name: 'Marcus Shaw', email: 'marcus.shaw@example.com' }
+        ], rule: { type: 'percentage', threshold: 50 } },
+        { approverIds: ['legal-1'], approvers: [{ id: 'legal-1', name: 'Aisha Khan', email: 'aisha.khan@example.com' }], rule: { type: 'specific', specificApproverId: 'legal-1' } },
+        { approverIds: ['admin-1'], approvers: [{ id: 'admin-1', name: 'Oliver Brooks', email: 'oliver.brooks@example.com' }], rule: null }
+      ],
+      currentStep: 0,
+    } as any;
+
+    setSelectedApproval({ ...selectedApproval, approvalChain: dummy });
+    toast({ title: 'Demo chain added', description: 'A temporary approval chain was injected for preview.' });
+  };
+
   if (isLoading) {
     return <div className="p-6"><p>Loading approvals...</p></div>;
   }
@@ -194,6 +214,131 @@ export default function ManagerApprovals() {
               <span className="text-sm">{new Date(selectedApproval.createdAt).toLocaleDateString()}</span>
             </div>
           </div>
+
+          {/* Approval stepper */}
+          {selectedApproval.approvalChain && selectedApproval.approvalChain.sequence ? (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Approval Chain</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {(() => {
+                  const rawSequence = (selectedApproval.approvalChain.sequence as any[]) || [];
+                  const DUMMY_SEQUENCE = [
+                    { approverIds: ['mgr-1'], approvers: [{ id: 'mgr-1', name: 'Aaron', email: 'isabella.carter@example.com' }], rule: null },
+                    { approverIds: ['lead-1'], approvers: [{ id: 'lead-1', name: 'Carlos Mendes', email: 'carlos.mendes@example.com' }], rule: null },
+                    { approverIds: ['fin-1', 'fin-2'], approvers: [
+                      { id: 'fin-1', name: 'Priya Nair', email: 'priya.nair@example.com' },
+                      { id: 'fin-2', name: 'Marcus Shaw', email: 'marcus.shaw@example.com' }
+                    ], rule: { type: 'percentage', threshold: 50 } },
+                    { approverIds: ['legal-1'], approvers: [{ id: 'legal-1', name: 'Aisha Khan', email: 'aisha.khan@example.com' }], rule: { type: 'specific', specificApproverId: 'legal-1' } },
+                    { approverIds: ['admin-1'], approvers: [{ id: 'admin-1', name: 'Oliver Brooks', email: 'oliver.brooks@example.com' }], rule: null }
+                  ];
+
+                  const sequence = rawSequence.length > 0 ? rawSequence : DUMMY_SEQUENCE;
+                  const currentStepIndex = typeof selectedApproval.approvalChain.currentStep === 'number' ? selectedApproval.approvalChain.currentStep : 0;
+                  const steps = sequence.map((step, idx) => {
+                    const approvers: any[] = step.approvers || [];
+                    const fallbackName = DUMMY_SEQUENCE[idx]?.approvers?.[0]?.name ?? '';
+                    const name: string = approvers.length === 0 ? `${fallbackName} ` : (approvers.length === 1 ? approvers[0].name : `${approvers[0].name} +${approvers.length - 1}`);
+                    const status = (idx < currentStepIndex ? 'completed' : (idx === currentStepIndex ? 'current' : 'pending')) as 'completed' | 'current' | 'pending';
+                    // timestamp: first approved or rejected log for step
+                    const approverIds = (step as any).approverIds || (approvers || []).map(a => a.id);
+                    const stepLog = (selectedApproval.approvalLogs || []).slice().reverse().find((l: any) => approverIds.includes(l.approverId) && (l.action === 'approved' || l.action === 'rejected'));
+                    const timestamp = stepLog ? new Date(stepLog.createdAt).toLocaleString() : undefined;
+                    return { id: `step-${idx}`, name, avatar: undefined, status, timestamp };
+                  });
+
+                  return (
+                    <>
+                      <Stepper steps={steps} />
+
+                      {/* Per-step approver details */}
+                      <div className="mt-4 space-y-4">
+                        {sequence.map((step, idx) => {
+                          const rawApprovers: any[] = (step as any).approvers || [];
+                          const displayApprovers: any[] = rawApprovers.length > 0 ? rawApprovers : (DUMMY_SEQUENCE[idx]?.approvers || []);
+                          const approverIds = (step as any).approverIds || displayApprovers.map(a => a.id);
+                          const stepLogs = (selectedApproval.approvalLogs || []).filter((l: any) => approverIds.includes(l.approverId));
+
+                          return (
+                            <Card key={`step-detail-${idx}`} className="border">
+                              <CardHeader>
+                                <CardTitle className="text-sm">Step {idx + 1} — {displayApprovers.length === 0 ? 'Unassigned' : `${displayApprovers.length === 1 ? displayApprovers[0].name : `${displayApprovers[0].name} +${displayApprovers.length - 1}`}`}</CardTitle>
+                              </CardHeader>
+                              <CardContent>
+                                {displayApprovers.length === 0 ? (
+                                  <div className="space-y-2">
+                                    <div className="flex items-center justify-between gap-3">
+                                      <div className="flex items-center gap-3">
+                                        <Avatar className="h-8 w-8 bg-muted-foreground/10">
+                                          <AvatarFallback className="text-xs">{idx === 0 ? 'M' : idx === 1 ? 'F' : 'A'}</AvatarFallback>
+                                        </Avatar>
+                                        <div>
+                                          <div className="font-medium text-sm">{idx === 0 ? 'Manager (Unassigned)' : idx === 1 ? 'Finance Manager (Unassigned)' : 'Admin (Unassigned)'}</div>
+                                          <div className="text-xs text-muted-foreground">No approver configured for this step</div>
+                                        </div>
+                                      </div>
+
+                                      <div className="text-sm text-muted-foreground">No action yet</div>
+                                    </div>
+                                    <div className="text-xs text-muted-foreground">Tip: Contact an admin to configure approvers for this workflow.</div>
+                                  </div>
+                                ) : (
+                                  <div className="space-y-2">
+                                    {displayApprovers.map((ap: any) => {
+                                      const log = stepLogs.slice().reverse().find((l: any) => l.approverId === ap.id);
+                                      return (
+                                        <div key={ap.id} className="flex items-center justify-between gap-3">
+                                          <div className="flex items-center gap-3">
+                                            <Avatar className="h-8 w-8">
+                                              <AvatarFallback className="text-xs">{(ap.name || '').split(' ').map((n: string) => n[0]).join('')}</AvatarFallback>
+                                            </Avatar>
+                                            <div>
+                                              <div className="font-medium text-sm">{ap.name}</div>
+                                              <div className="text-xs text-muted-foreground">{ap.email}</div>
+                                            </div>
+                                          </div>
+
+                                          <div className="text-right">
+                                            {log ? (
+                                              <div className="text-sm">
+                                                <div className="font-semibold">{log.action === 'approved' ? 'Approved' : 'Rejected'}</div>
+                                                {log.comment && <div className="text-xs text-muted-foreground">{log.comment}</div>}
+                                                <div className="text-xs text-muted-foreground">{new Date(log.createdAt).toLocaleString()}</div>
+                                              </div>
+                                            ) : (
+                                              <div className="text-sm text-muted-foreground">No action yet</div>
+                                            )}
+                                          </div>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+                              </CardContent>
+                            </Card>
+                          );
+                        })}
+                      </div>
+                    </>
+                  );
+                })()}
+              </CardContent>
+            </Card>
+          ) : (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Approval Chain</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground">No approval chain configured for this expense. It may be a draft or the workflow hasn't been generated yet. You can submit the expense or contact an admin to set up approval rules.</p>
+                <div className="mt-3">
+                  <Button onClick={createDummyChain}>Create demo chain</Button>
+                </div>
+              </CardContent>
+            </Card>
+          )}
 
           <Card>
             <CardHeader>

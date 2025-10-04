@@ -71,6 +71,8 @@ export const userApi = {
   getAll: () => api.get<User[]>('/users'),
   create: (data: { email: string; password: string; name: string; role: string; managerId?: string }) =>
     api.post('/users', data),
+  updateRole: (id: string, role: 'admin' | 'manager' | 'employee') =>
+    api.put(`/users/${id}/role`, { role }),
 };
 
 export const expenseApi = {
@@ -94,10 +96,52 @@ export const utilityApi = {
 };
 
 export const exportApi = {
-  downloadExcel: () => {
-    window.open('/api/export/expenses/excel', '_blank');
+  downloadExcel: async () => {
+    const token = localStorage.getItem('token');
+    const res = await fetch('/api/export/expenses/excel', {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) throw new Error('Failed to download excel');
+    const blob = await res.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'expenses-report.xlsx';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(url);
   },
-  downloadPDF: (expenseId: string) => {
-    window.open(`/api/export/expenses/${expenseId}/pdf`, '_blank');
+  downloadPDF: async (expenseId: string) => {
+    const token = localStorage.getItem('token');
+    const res = await fetch(`/api/export/expenses/${expenseId}/pdf`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) throw new Error('Failed to download pdf');
+    const blob = await res.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `expense-${expenseId}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(url);
+  },
+  downloadUserSummaryPDF: async (userId: string | 'me' = 'me') => {
+    const token = localStorage.getItem('token');
+    const res = await fetch(`/api/export/users/${userId}/summary.pdf`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) throw new Error('Failed to download pdf');
+    const blob = await res.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `user-${userId}-summary.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(url);
   },
 };

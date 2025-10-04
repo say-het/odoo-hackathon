@@ -17,8 +17,12 @@ export default function EmployeeExpenses() {
     },
   });
 
-  const handleDownloadPDF = (expenseId: string) => {
-    exportApi.downloadPDF(expenseId);
+  const handleDownloadPDF = async (expenseId: string) => {
+    try {
+      await exportApi.downloadPDF(expenseId);
+    } catch (e) {
+      alert('Failed to download PDF. Please ensure you are logged in.');
+    }
   };
 
   if (isLoading) {
@@ -32,12 +36,27 @@ export default function EmployeeExpenses() {
           <h1 className="text-3xl font-bold mb-2">My Expenses</h1>
           <p className="text-muted-foreground">View and manage your expense submissions</p>
         </div>
-        <Link href="/employee/create">
-          <Button data-testid="button-create-expense">
-            <PlusIcon className="h-4 w-4 mr-2" />
-            New Expense
+        <div className="flex gap-3">
+          <Button
+            variant="outline"
+            onClick={async () => {
+              try {
+                await exportApi.downloadUserSummaryPDF('me');
+              } catch (e) {
+                alert('Failed to download summary.');
+              }
+            }}
+          >
+            <ArrowDownTrayIcon className="h-4 w-4 mr-2" />
+            Download Summary
           </Button>
-        </Link>
+          <Link href="/employee/create">
+            <Button data-testid="button-create-expense">
+              <PlusIcon className="h-4 w-4 mr-2" />
+              New Expense
+            </Button>
+          </Link>
+        </div>
       </div>
 
       {expenses.length === 0 ? (
