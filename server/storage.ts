@@ -188,7 +188,7 @@ export class MemStorage implements IStorage {
     const rule: ApprovalRule = { 
       ...insertRule, 
       id,
-      sequence: insertRule.sequence ?? null,
+      sequence: insertRule.sequence ? [...insertRule.sequence] : null,
       percentageRule: insertRule.percentageRule ?? null,
       specificApproverRule: insertRule.specificApproverRule ?? null,
       currentStep: 0,
