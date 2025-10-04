@@ -1,5 +1,7 @@
 # FinFlow - Professional Expense Management System
 
+🎥 **[Watch Demo](https://www.youtube.com/watch?v=9AoT5fkzSAg)**
+
 🚀 **Full-stack MERN application** with hierarchical approval workflows, OCR receipt scanning, real-time currency conversion, and beautiful dark/light mode UI.
 
 ---
@@ -76,57 +78,57 @@
 
 ### 1. Clone & Install
 
-```bash
 cd finflow
 
-# Backend
+Backend
 cd backend
 npm install
 
-# Frontend (new terminal)
+Frontend (new terminal)
 cd ../frontend
 npm install
-```
+
+text
 
 ### 2. Environment Setup
 
 **Backend** (`backend/.env`):
-```env
 PORT=4000
-MONGO_URI=mongodb+srv://mhetmodi_db_user:eKkpl8EVTarWjbko@cluster0.smot8y4.mongodb.net/finflow
+MONGO_URI=mongodb+srv://your_username:your_password@cluster0.xxxxx.mongodb.net/finflow
 JWT_SECRET=your_secret_key_here
 CLIENT_ORIGIN=http://localhost:5173
 OCR_ENABLED=true
-```
+
+text
 
 **Frontend** (`frontend/.env`):
-```env
 VITE_API_URL=http://localhost:4000/api
-```
+
+text
 
 ### 3. Seed Database (Optional)
 
-```bash
 cd backend
 npm run seed
-```
+
+text
 
 Creates sample company, users, and approval rules.
 
 ### 4. Run Development Servers
 
 **Terminal 1 - Backend**:
-```bash
 cd backend
 npm run dev
-```
+
+text
 API runs on http://localhost:4000
 
 **Terminal 2 - Frontend**:
-```bash
 cd frontend
 npm run dev
-```
+
+text
 App runs on http://localhost:5173
 
 ---
@@ -162,9 +164,6 @@ App runs on http://localhost:5173
 - View real-time dashboard
 - Export CSV reports
 - Monitor approval chains
-
----
-
 
 ---
 
@@ -209,10 +208,10 @@ Edit `frontend/tailwind.config.js` to customize:
 
 ## 🧪 Testing
 
-```bash
 cd backend
 npm test
-```
+
+text
 
 Runs Jest tests for approval engine logic.
 
@@ -227,10 +226,10 @@ Runs Jest tests for approval engine logic.
 4. Deploy to Heroku/Railway/DigitalOcean
 
 ### Frontend
-```bash
 cd frontend
 npm run build
-```
+
+text
 Deploy `dist/` folder to Vercel/Netlify/Cloudflare Pages
 
 ---
