@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
+import { useLocation } from 'wouter';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CalendarIcon, CurrencyDollarIcon } from '@heroicons/react/24/outline';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,14 +10,55 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { FileUpload } from '@/components/FileUpload';
+import { expenseApi } from '@/lib/api';
+import { useToast } from '@/hooks/use-toast';
 
 export default function EmployeeExpenseCreate() {
+  const [, setLocation] = useLocation();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [file, setFile] = useState<File | null>(null);
   const [formData, setFormData] = useState({
+    subject: '',
     amount: '',
     currency: 'USD',
     date: '',
     description: '',
     category: '',
+    isManagerApprover: false,
+  });
+
+  const createMutation = useMutation({
+    mutationFn: async (data: typeof formData & { file: File | null }) => {
+      const formDataObj = new FormData();
+      formDataObj.append('subject', data.subject);
+      formDataObj.append('amount', data.amount);
+      formDataObj.append('currency', data.currency);
+      formDataObj.append('date', data.date);
+      formDataObj.append('description', data.description);
+      formDataObj.append('category', data.category);
+      formDataObj.append('isManagerApprover', data.isManagerApprover.toString());
+      
+      if (data.file) {
+        formDataObj.append('receipt', data.file);
+      }
+      
+      const response = await expenseApi.create(formDataObj);
+      return response.data;
+    },
+    onSuccess: async (expense) => {
+      await expenseApi.submit(expense.id);
+      queryClient.invalidateQueries({ queryKey: ['/api/expenses/me'] });
+      toast({ title: 'Success', description: 'Expense submitted for approval' });
+      setLocation('/employee/expenses');
+    },
+    onError: (error: any) => {
+      toast({
+        title: 'Error',
+        description: error.response?.data?.error || 'Failed to create expense',
+        variant: 'destructive',
+      });
+    },
   });
 
   const handleOCRComplete = (data: { amount?: string; date?: string; description?: string }) => {
@@ -28,7 +71,16 @@ export default function EmployeeExpenseCreate() {
   };
 
   const handleSubmit = () => {
-    console.log('Submitting expense:', formData);
+    if (!formData.subject || !formData.amount || !formData.currency || !formData.date || !formData.category) {
+      toast({
+        title: 'Validation Error',
+        description: 'Please fill in all required fields',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    createMutation.mutate({ ...formData, file });
   };
 
   return (
@@ -49,7 +101,10 @@ export default function EmployeeExpenseCreate() {
               <CardTitle>Receipt Upload</CardTitle>
             </CardHeader>
             <CardContent>
-              <FileUpload onOCRComplete={handleOCRComplete} />
+              <FileUpload 
+                onFileSelect={setFile} 
+                onOCRComplete={handleOCRComplete} 
+              />
             </CardContent>
           </Card>
 
@@ -58,14 +113,26 @@ export default function EmployeeExpenseCreate() {
               <CardTitle>Expense Details</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="subject">Subject *</Label>
+                <Input
+                  id="subject"
+                  placeholder="e.g., Client lunch meeting"
+                  value={formData.subject}
+                  onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
+                  data-testid="input-subject"
+                />
+              </div>
+
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="amount">Amount</Label>
+                  <Label htmlFor="amount">Amount *</Label>
                   <div className="relative">
                     <CurrencyDollarIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                     <Input
                       id="amount"
                       type="number"
+                      step="0.01"
                       placeholder="0.00"
                       className="pl-10"
                       value={formData.amount}
@@ -76,7 +143,7 @@ export default function EmployeeExpenseCreate() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="currency">Currency</Label>
+                  <Label htmlFor="currency">Currency *</Label>
                   <Select
                     value={formData.currency}
                     onValueChange={(value) => setFormData({ ...formData, currency: value })}
@@ -95,7 +162,7 @@ export default function EmployeeExpenseCreate() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="date">Date</Label>
+                <Label htmlFor="date">Date *</Label>
                 <div className="relative">
                   <CalendarIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                   <Input
@@ -110,7 +177,7 @@ export default function EmployeeExpenseCreate() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="category">Category</Label>
+                <Label htmlFor="category">Category *</Label>
                 <Select
                   value={formData.category}
                   onValueChange={(value) => setFormData({ ...formData, category: value })}
@@ -143,9 +210,10 @@ export default function EmployeeExpenseCreate() {
               <Button
                 className="w-full"
                 onClick={handleSubmit}
+                disabled={createMutation.isPending}
                 data-testid="button-submit-expense"
               >
-                Submit Expense
+                {createMutation.isPending ? 'Submitting...' : 'Submit Expense'}
               </Button>
             </CardContent>
           </Card>

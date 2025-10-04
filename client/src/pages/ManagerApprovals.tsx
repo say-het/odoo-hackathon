@@ -1,10 +1,9 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { 
   CheckIcon, 
   XMarkIcon, 
-  ArrowUpCircleIcon,
-  ArrowUturnLeftIcon,
   MagnifyingGlassIcon,
 } from '@heroicons/react/24/outline';
 import { Button } from '@/components/ui/button';
@@ -17,83 +16,97 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-
-// todo: remove mock functionality
-const mockApprovals = [
-  {
-    id: '1',
-    subject: 'Q4 Marketing Campaign Expenses',
-    owner: { name: 'Sarah Johnson', email: 'sarah@company.com', avatar: '' },
-    category: 'Marketing',
-    amount: 3250.00,
-    currency: 'EUR',
-    companyCurrency: 'USD',
-    convertedAmount: 3575.50,
-    conversionRate: 1.10,
-    status: 'pending' as const,
-    createdAt: '2h ago',
-    receipt: 'https://images.unsplash.com/photo-1554224155-6726b3ff858f?w=400',
-  },
-  {
-    id: '2',
-    subject: 'Team Building Event',
-    owner: { name: 'Mike Chen', email: 'mike@company.com', avatar: '' },
-    category: 'Team Events',
-    amount: 1850.00,
-    currency: 'USD',
-    companyCurrency: 'USD',
-    convertedAmount: 1850.00,
-    conversionRate: 1.00,
-    status: 'pending' as const,
-    createdAt: '5h ago',
-    receipt: 'https://images.unsplash.com/photo-1511578314322-379afb476865?w=400',
-  },
-  {
-    id: '3',
-    subject: 'Client Dinner - Tokyo',
-    owner: { name: 'Emily Davis', email: 'emily@company.com', avatar: '' },
-    category: 'Entertainment',
-    amount: 45000,
-    currency: 'JPY',
-    companyCurrency: 'USD',
-    convertedAmount: 305.42,
-    conversionRate: 0.0068,
-    status: 'pending' as const,
-    createdAt: '1d ago',
-    receipt: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=400',
-  },
-];
-
-const mockSteps = [
-  { id: '1', name: 'Manager', status: 'current' as const },
-  { id: '2', name: 'Finance', status: 'pending' as const },
-  { id: '3', name: 'CFO', status: 'pending' as const },
-];
-
-const mockLogs = [
-  { action: 'Submitted', user: 'Sarah Johnson', timestamp: '2 hours ago' },
-  { action: 'Auto-assigned to Manager', user: 'System', timestamp: '2 hours ago' },
-];
+import { approvalApi, expenseApi, type ApprovalItem } from '@/lib/api';
+import { useToast } from '@/hooks/use-toast';
 
 export default function ManagerApprovals() {
-  const [selectedApproval, setSelectedApproval] = useState(mockApprovals[0]);
+  const [selectedApproval, setSelectedApproval] = useState<ApprovalItem | null>(null);
   const [comment, setComment] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
 
-  const filteredApprovals = mockApprovals.filter(a => 
+  const { data: approvals = [], isLoading } = useQuery({
+    queryKey: ['/api/approvals/pending'],
+    queryFn: async () => {
+      const response = await approvalApi.getPending();
+      return response.data;
+    },
+  });
+
+  useEffect(() => {
+    if (approvals.length > 0 && !selectedApproval) {
+      setSelectedApproval(approvals[0]);
+    }
+  }, [approvals, selectedApproval]);
+
+  const approveMutation = useMutation({
+    mutationFn: ({ id, comment }: { id: string; comment?: string }) =>
+      expenseApi.approve(id, comment),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/approvals/pending'] });
+      toast({ title: 'Success', description: 'Expense approved successfully' });
+      setComment('');
+    },
+    onError: (error: any) => {
+      toast({
+        title: 'Error',
+        description: error.response?.data?.error || 'Failed to approve',
+        variant: 'destructive',
+      });
+    },
+  });
+
+  const rejectMutation = useMutation({
+    mutationFn: ({ id, comment }: { id: string; comment?: string }) =>
+      expenseApi.reject(id, comment),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/approvals/pending'] });
+      toast({ title: 'Success', description: 'Expense rejected' });
+      setComment('');
+    },
+    onError: (error: any) => {
+      toast({
+        title: 'Error',
+        description: error.response?.data?.error || 'Failed to reject',
+        variant: 'destructive',
+      });
+    },
+  });
+
+  const filteredApprovals = approvals.filter((a: ApprovalItem) => 
     a.subject.toLowerCase().includes(searchQuery.toLowerCase()) ||
     a.owner.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   const handleApprove = () => {
-    console.log('Approved with comment:', comment);
-    setComment('');
+    if (selectedApproval) {
+      approveMutation.mutate({ id: selectedApproval.id, comment });
+    }
   };
 
   const handleReject = () => {
-    console.log('Rejected with comment:', comment);
-    setComment('');
+    if (selectedApproval) {
+      rejectMutation.mutate({ id: selectedApproval.id, comment });
+    }
   };
+
+  if (isLoading) {
+    return <div className="p-6"><p>Loading approvals...</p></div>;
+  }
+
+  if (approvals.length === 0) {
+    return (
+      <div className="p-6 text-center">
+        <h2 className="text-2xl font-bold mb-4">No Pending Approvals</h2>
+        <p className="text-muted-foreground">You're all caught up!</p>
+      </div>
+    );
+  }
+
+  if (!selectedApproval) {
+    return null;
+  }
 
   return (
     <div className="flex h-full">
@@ -115,7 +128,7 @@ export default function ManagerApprovals() {
           </div>
 
           <div className="space-y-3">
-            {filteredApprovals.map((approval) => (
+            {filteredApprovals.map((approval: ApprovalItem) => (
               <motion.div
                 key={approval.id}
                 initial={{ opacity: 0, y: 10 }}
@@ -133,7 +146,7 @@ export default function ManagerApprovals() {
                     <div className="flex items-start justify-between gap-3 mb-3">
                       <div className="flex items-start gap-3 flex-1 min-w-0">
                         <Avatar className="h-10 w-10">
-                          <AvatarImage src={approval.owner.avatar} />
+                          <AvatarImage src="" />
                           <AvatarFallback className="text-xs">
                             {approval.owner.name.split(' ').map(n => n[0]).join('')}
                           </AvatarFallback>
@@ -143,16 +156,18 @@ export default function ManagerApprovals() {
                           <p className="text-xs text-muted-foreground truncate">{approval.owner.name}</p>
                         </div>
                       </div>
-                      <ApprovalChip status={approval.status} />
+                      <ApprovalChip status={approval.status as any} />
                     </div>
                     
                     <div className="flex items-center justify-between text-sm">
                       <Badge variant="outline">{approval.category}</Badge>
                       <div className="text-right">
                         <div className="font-mono font-semibold">
-                          ${approval.convertedAmount.toLocaleString()}
+                          ${approval.convertedAmount.toFixed(2)}
                         </div>
-                        <div className="text-xs text-muted-foreground">{approval.createdAt}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {new Date(approval.createdAt).toLocaleDateString()}
+                        </div>
                       </div>
                     </div>
                   </CardContent>
@@ -176,7 +191,7 @@ export default function ManagerApprovals() {
               </Avatar>
               <span className="text-sm">{selectedApproval.owner.name}</span>
               <span className="text-sm">•</span>
-              <span className="text-sm">{selectedApproval.createdAt}</span>
+              <span className="text-sm">{new Date(selectedApproval.createdAt).toLocaleDateString()}</span>
             </div>
           </div>
 
@@ -188,66 +203,51 @@ export default function ManagerApprovals() {
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Original Amount:</span>
                 <span className="font-mono font-semibold">
-                  {selectedApproval.amount.toLocaleString()} {selectedApproval.currency}
+                  {parseFloat(selectedApproval.amount).toLocaleString()} {selectedApproval.currency}
                 </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Conversion Rate:</span>
-                <span className="font-mono">{selectedApproval.conversionRate}</span>
+                <span className="font-mono">{selectedApproval.conversionRate.toFixed(4)}</span>
               </div>
               <div className="flex justify-between text-lg border-t pt-3">
                 <span className="font-medium">Total (Company Currency):</span>
                 <span className="font-mono font-bold text-primary">
-                  ${selectedApproval.convertedAmount.toLocaleString()} {selectedApproval.companyCurrency}
+                  ${selectedApproval.convertedAmount.toFixed(2)} {selectedApproval.companyCurrency}
                 </span>
               </div>
               <div className="flex gap-2">
                 <Badge>{selectedApproval.category}</Badge>
-                <ApprovalChip status={selectedApproval.status} />
+                <ApprovalChip status={selectedApproval.status as any} />
               </div>
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Receipt</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <img
-                src={selectedApproval.receipt}
-                alt="Receipt"
-                className="w-full h-64 object-cover rounded-lg"
-              />
-            </CardContent>
-          </Card>
+          {selectedApproval.receiptUrl && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Receipt</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <img
+                  src={selectedApproval.receiptUrl}
+                  alt="Receipt"
+                  className="w-full max-h-64 object-contain rounded-lg border"
+                />
+              </CardContent>
+            </Card>
+          )}
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Approval Chain</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <Stepper steps={mockSteps} />
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Activity Log</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-3">
-                {mockLogs.map((log, idx) => (
-                  <div key={idx} className="flex gap-3 text-sm">
-                    <div className="flex-1">
-                      <span className="font-medium">{log.action}</span>
-                      <span className="text-muted-foreground"> by {log.user}</span>
-                    </div>
-                    <span className="text-muted-foreground text-xs">{log.timestamp}</span>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
+          {selectedApproval.description && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Description</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm">{selectedApproval.description}</p>
+              </CardContent>
+            </Card>
+          )}
 
           <Card>
             <CardHeader>
@@ -269,29 +269,20 @@ export default function ManagerApprovals() {
                 <Button
                   variant="outline"
                   onClick={handleReject}
+                  disabled={rejectMutation.isPending}
                   className="border-destructive/20 text-destructive hover:bg-destructive/10"
                   data-testid="button-reject"
                 >
                   <XMarkIcon className="h-4 w-4 mr-2" />
-                  Reject
+                  {rejectMutation.isPending ? 'Rejecting...' : 'Reject'}
                 </Button>
                 <Button
                   onClick={handleApprove}
+                  disabled={approveMutation.isPending}
                   data-testid="button-approve"
                 >
                   <CheckIcon className="h-4 w-4 mr-2" />
-                  Approve
-                </Button>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <Button variant="outline" data-testid="button-escalate">
-                  <ArrowUpCircleIcon className="h-4 w-4 mr-2" />
-                  Escalate
-                </Button>
-                <Button variant="outline" data-testid="button-undo">
-                  <ArrowUturnLeftIcon className="h-4 w-4 mr-2" />
-                  Undo Last
+                  {approveMutation.isPending ? 'Approving...' : 'Approve'}
                 </Button>
               </div>
             </CardContent>
