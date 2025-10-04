@@ -1,0 +1,284 @@
+Project name: ExesManen - MERN Expense Approval (Free Replit-ready)
+
+Goal:
+Create a full-stack MERN expense reimbursement app scaffolded for Replit free tier.
+- Backend: Node.js + Express + Mongoose (MongoDB Atlas)
+- Frontend: React (Vite) + TailwindCSS for a modern, beautiful UI
+- Architecture: MVC + clear ports: backend on 8080, frontend dev on 8081
+- Single-repo monorepo layout: /server and /client
+- Concurrency: run both dev servers in Replit using `concurrently`
+- Auth: JWT + bcrypt, Role-based (Admin, Manager, Employee)
+- OCR: Tesseract.js (client-side)
+- Currency & conversion: uses restcountries and exchangerate API
+- Exports: Excel (admin) via exceljs, PDF (user) via pdfkit/puppeteer
+- Extras: file uploads via multer, Excel/PDF exports, well-documented API routes, sample seed data
+
+### Manager View (required)
+Add an explicit Manager View (backend + frontend + approval-engine behavior). This must be scaffolded and wired in the generated project:
+
+Manager responsibilities:
+- View pending approvals assigned to them.
+- Inspect approval details and receipts.
+- Approve / Reject with comments.
+- Quick-approve from the list or open the detail to add a comment.
+- Escalate to Finance/Admin when needed.
+- See converted amount in company currency and conversion rate.
+- Undo last approval in a short window (optional).
+- Bulk-approve (where sequence allows) and bulk-escalate.
+
+Manager endpoints (required):
+- `GET /api/approvals/pending` — returns list of pending approvals for current manager. Include approvalChain, isManagerApprover, receipts, owner, category, amount, currency, companyCurrency, status, createdAt.
+- `GET /api/approvals/:id` — full expense + timeline + approval logs.
+- `POST /api/expenses/:id/approve` — body `{ comment?: string }` — validate user is current approver, add ApprovalLog, evaluate approval rules, return updated expense.
+- `POST /api/expenses/:id/reject` — body `{ comment?: string }` — add ApprovalLog, set status Rejected, notify owner.
+- `POST /api/approvals/:id/escalate` — body `{ reason: string, assignTo?: userId }` — append escalation step and notify.
+- `POST /api/approvals/:id/undo` — optional small undo window that rolls back last action and re-evaluates.
+- `GET /api/convert?from=&to=&amount=` — proxy conversion endpoint returning `{ converted, rate }`.
+
+Manager UI (required):
+- Route `/manager/approvals`:
+  - Left pane: approvals list (table/cards) with columns: Subject, Request Owner, Category, Request Status, Total amount (company currency), Actions (View, Quick Approve). Support bulk selection for bulk-approve/bulk-escalate when permitted.
+  - Right pane: detail panel showing subject, owner, category, status, converted total (display like `Total amount (in company's currency) = 49896`), receipts preview, approvalChain stepper (avatars + timestamps + status), approvalLogs timeline.
+  - Actions: Approve (with comment), Reject (with comment), Escalate, Undo last decision (if available).
+  - Show percentage progress indicator for percentage-rule approvals and badge for specific-approver rules (e.g., CFO).
+  - Use `GET /api/convert` to calculate/display company-currency amounts and show conversion rate.
+
+Manager component contract example:
+- Include `/client/src/components/ManagerApprovals.jsx` (or .tsx) that:
+  - Calls `GET /api/approvals/pending` and `GET /api/approvals/:id`.
+  - Uses `GET /api/convert` for currency display.
+  - Calls `POST /api/expenses/:id/approve`, `POST /api/expenses/:id/reject`, `POST /api/approvals/:id/escalate`.
+  - Shows list + detail panel and wires to theme/Tailwind UI.
+
+High-level features to scaffold immediately:
+1. Auth & onboarding
+   - Signup (first admin): on first signup, create Company document with country & baseCurrency (fetch from restcountries API); create Admin user assigned to that company
+   - Login returns JWT with role and company id
+2. Users & roles (admin)
+   - Admin can create Employees & Managers, assign role, set manager relationships
+   - Admin can define approval rules per user (list of approvers + sequence + conditional rules)
+3. Expense submission (employee)
+   - Submit expense: amount (in any currency), date, description, category, receipt image
+   - OCR: client-side Tesseract.js to pre-fill fields; server validates and stores
+   - Expense status history (draft → submitted → waiting approval → approved/rejected)
+4. Approval workflow
+   - Manager/Approver sees pending approvals assigned to them
+   - If “Is Manager Approver” checked, manager is the first approver
+   - Support Sequence: step-by-step approval flow (only moves to next on approval)
+   - Support Conditional rules: percentage rule (e.g., 60% required), specific approver rule (if CFO approves -> auto-approve), hybrid (OR logic)
+   - Admin can override approvals
+5. Additional
+   - Admin dashboard: view all expenses across company, filter, download Excel
+   - Employee: download own expense as PDF
+   - Currency conversion in manager UI: convert amount to company base currency using `https://api.exchangerate-api.com/v4/latest/{BASE}`
+   - Clean logs and readable terminal output in server
+   - MVC folder structure, well-commented code
+
+Repo layout to create:
+/
+|-- .replit
+|-- package.json (root with concurrently scripts)
+|-- server/
+|    |-- package.json
+|    |-- src/
+|        |-- controllers/
+|        |-- models/
+|        |-- routes/
+|        |-- services/   (currency service, approval engine)
+|        |-- middlewares/ (auth, role-check, upload, error handler)
+|        |-- utils/
+|        |-- app.js
+|        |-- server.js
+|        |-- config.js
+|-- client/
+|    |-- package.json
+|    |-- src/
+|        |-- components/
+|        |-- pages/
+|        |-- services/ (api client)
+|        |-- styles/ (Tailwind)
+|        |-- App.jsx
+|        |-- main.jsx
+|-- README.md
+|-- .env.example
+
+Server (backend) requirements:
+- Node >= 16
+- Express, Mongoose
+- bcrypt, jsonwebtoken
+- multer (for receipts)
+- exceljs (Excel exports)
+- pdfkit or puppeteer (PDF reports)
+- axios (for external APIs)
+- concurrently (root)
+- dotenv
+- cors
+- nodemon (dev)
+- port: 8080 (listen on process.env.PORT || 8080)
+- Connect to MongoDB Atlas (MONGO_URI env var)
+- Env vars (in .env): MONGO_URI, JWT_SECRET, FRONTEND_URL (http://localhost:8081), EXCHANGE_API_KEY (if needed), RESTCOUNTRIES_URL (default provided)
+
+Server route examples to scaffold:
+- POST /api/auth/signup  — create first admin & company (fetch country -> set company.currency), or create normal user (admin-only)
+- POST /api/auth/login
+- GET /api/users/         — admin-only
+- POST /api/users/        — admin create employee/manager
+- PATCH /api/users/:id/role
+- POST /api/expenses/     — employee create expense (file upload + OCR data)
+- GET /api/expenses/me
+- GET /api/expenses/company — admin view all
+- POST /api/expenses/:id/submit
+- POST /api/expenses/:id/approve
+- POST /api/expenses/:id/reject
+- POST /api/expenses/:id/send-password (for user creation via inline create)
+- GET /api/export/expenses/excel?companyId=...
+- GET /api/export/expenses/:id/pdf
+- GET /api/countries (proxy to restcountries)
+- GET /api/convert?from=&to=&amount=  (proxy to exchangerate)
+
+Key backend pieces to implement:
+- Models: Company, User, Expense, ApprovalRule, ApprovalLog
+- Approval engine in services/: function evaluateApproval(expense, approvalRule) that supports:
+  - sequence: array of approver ids
+  - isManagerApprover boolean
+  - percentageRule: {threshold: 60} meaning 60% must approve
+  - specificApproverRule: {userId: 'CFO_ID'} auto-approve if that user approves
+  - hybrid: treat a rule as satisfied if any condition satisfied (OR)
+- Transactional flow: when an approver approves, add ApprovalLog; run evaluateApproval; if satisfied, set status approved and notify remainder
+- Notifications: basic email simulation (logs), admin can trigger "send password" to user — simulate by server log or send via nodemailer using test SMTP if provided
+
+Client (frontend) requirements:
+- Vite + React
+- TailwindCSS + Headless UI (for nice components) + React Router
+- Auth flow (Token stored securely - recommend httpOnly cookie in production; for dev store in localStorage for simplicity)
+- Pages: Login/Signup, Admin Dashboard (users, approval rules), Expense Create (OCR capture), Expense List (employee view), Approvals (manager)
+- Use Tesseract.js in the client to extract amount, date, description from uploaded receipt; pre-fill the create form and send to server with the full image
+- Currency selector in expense form with country list from backend (/api/countries)
+- Convert amounts in manager view to company base currency in real time using /api/convert
+- Excel export button in admin triggers GET /api/export/expenses/excel
+- PDF download button for user triggers GET /api/export/expenses/:id/pdf and downloads file
+- Use Axios for API calls with a single api service wrapper
+
+Frontend dev server:
+- Vite config dev server port set to **8081**; CORS allowed from FRONTEND_URL
+
+Replit run setup (root):
+- Root package.json scripts:
+  "dev": "concurrently \"npm:dev-server\" \"npm:dev-client\"",
+  "dev-server": "cd server && nodemon src/server.js",
+  "dev-client": "cd client && npm run dev",
+  "start": "node server/dist/server.js" (for prod build)
+- Create a `.replit` file to run `npm run dev` by default
+
+Environment variables (.env.example):
+MONGO_URI=mongodb+srv://<USER>:<PASS>@cluster0.mongodb.net/exesmanen?retryWrites=true&w=majority
+JWT_SECRET=change_this_to_secret
+FRONTEND_URL=http://localhost:8081
+RESTCOUNTRIES_URL=https://restcountries.com/v3.1/all?fields=name,currencies
+EXCHANGE_API_BASE=https://api.exchangerate-api.com/v4/latest
+NODE_ENV=development
+PORT=8080
+
+UI design notes — **NEXT-LEVEL UI** (dark + light mode, polish, animations, accessibility)
+- **Frameworks & libs**
+  - TailwindCSS (base), Headless UI for accessible primitives, Heroicons for icons.
+  - framer-motion for polished micro/entry animations.
+  - react-table (or TanStack Table) for advanced tables + sticky headers + pagination.
+  - react-toastify or Headless UI dialogs for toasts/modals.
+- **Theme system**
+  - Two full themes: `dark` (charcoal/ink, chalk-like accents) and `light` (clean card-based with subtle shadows).
+  - Implement theme toggle (persist choice in localStorage) and respect `prefers-color-scheme`.
+  - Tailwind config: extend colors with semantic tokens (primary, accent, bg, surface, muted, success, warning, danger). Example tokens:
+    - dark: bg = #0f1724 (charcoal), surface = #111827, primary = #06b6d4 (teal), accent = #f59e0b (amber)
+    - light: bg = #ffffff, surface = #f8fafc, primary = #0f172a (deep indigo), accent = #06b6d4
+  - Use CSS variables for transitions and focus outlines: `--radius`, `--card-shadow`, `--glass` so switching theme is seamless.
+- **Design system & typography**
+  - Use Inter or Manrope for UI text; for the mockup chalk feel optionally include a display font for headings (only in dark “sketch” mode).
+  - Provide tokenized spacing + border radius (sm, md, lg).
+  - Use consistent iconography (Heroicons) and microcopy guidelines (short, friendly).
+- **Core components to build (reusable)**
+  - AppShell: top navbar (logo, search, user menu, theme toggle), left collapsible sidebar (navigation), main content area.
+  - Card, DataTable, FormField (label, hint, error), Button (primary/ghost/outline), Modal, Toast, Avatar, FileUpload with preview + OCR progress, Stepper for approval sequence, ApprovalChip (Approved/Pending/Rejected).
+  - Approval modal: convert amount display, conversion rate, comment box, approve/reject CTA with animation and undo.
+  - Skeleton loaders for lists, animated empty state illustrations (SVG).
+- **UX behaviors & polish**
+  - File upload: drag-n-drop area, thumbnail preview, OCR progress bar (Tesseract), clear retry options.
+  - Form validations: inline errors, friendly hints; show detected OCR fields highlighted with “edit” affordance.
+  - Table: server-side pagination, column sorting, filters (date range, status, user), sticky header, CSV/Excel export button in the toolbar.
+  - Approval flow UI: show approval chain visually (stepper with avatars + timestamps + status), show percentage progress circle for percentage-rule approvals, and show “Specific approver” badge if present.
+  - Notifications & confirmations: toast on submit/approve/reject, confirm modal on destructive actions.
+  - Animations: subtle elevation on hover for cards, micro interactions for buttons (scale-up) and list items on hover; animate route transitions.
+- **Accessibility**
+  - Use Headless UI components where possible (dialogs, menus) for keyboard & screen-reader support.
+  - Ensure color contrast meets WCAG AA (>=4.5:1 for text).
+  - Provide skip-to-content link, keyboard focus outlines, and aria labels for interactive elements.
+- **Responsive**
+  - Desktop-first layout with a collapsible sidebar; breakpoints for tablet and mobile; mobile uses bottom navigation for key actions.
+  - Forms optimized for touch; large tappable buttons.
+- **Visual assets**
+  - Provide a small icon set (logo + favicon).
+  - Use SVG illustrations for empty states and onboarding.
+- **Theming implementation hints (Tailwind + CSS vars)**
+  - Tailwind config extend theme with `colors: { primary: 'var(--color-primary)', ... }`
+  - At root: add `.theme-light` and `.theme-dark` classes setting CSS variables:
+    ```css
+    :root { --color-bg: #fff; --color-surface: #f8fafc; --color-primary: #0f172a; --radius: 12px; }
+    .theme-dark { --color-bg: #0f1724; --color-surface: #111827; --color-primary: #06b6d4; }
+    ```
+  - Use `document.documentElement.classList.toggle('theme-dark')` for toggling; store in `localStorage.theme`.
+  - Respect `prefers-color-scheme` by default.
+- **Dark-mode-specific polish**
+  - Use subtle neon/accent glows for primary CTAs on dark mode (box shadow using CSS variables).
+  - Use a “chalk” text style only optionally for headings (keep body text very legible).
+- **Performance & Replit friendliness**
+  - Keep heavy processing client-side (Tesseract runs in browser).
+  - Use image compression for uploads (client side) and limit file sizes.
+  - Cache exchange rates server-side (in-memory, 1 hour) to reduce calls.
+- **Example UI pages / layout**
+  - Auth pages (Signup, Login) — show company onboarding flow on first admin signup.
+  - Admin Dashboard — KPI cards (pending approvals, monthly spend), data table of expenses, user management panel, approval rules UI.
+  - Expense Create — file upload + OCR preview, form, currency selector, Save Draft / Submit.
+  - Approvals — pending requests list and detail panel with approve/reject modal and conversion preview.
+  - Expense detail page — timeline of status, receipts, audit log, PDF download.
+- **Deliver UI deliverables**
+  - Tailwind config file, global styles, theme toggle component, a small design tokens file, and at least one fully built high-polish page (Admin Dashboard) with cards, a table, and modals demonstrating the theme and animations.
+
+Developer notes & deliverables:
+- Add README with instructions:
+  - How to set .env in Replit (show the keys)
+  - How to get a free MongoDB Atlas connection string and paste into MONGO_URI
+  - `npm install` at root should run installs in both server & client or instruct to run `cd server && npm install` and `cd client && npm install` if Replit fails to install recursively.
+  - How to run: `npm run dev` (Replit run)
+  - How to seed initial Admin user (include script `server/src/bin/seedAdmin.js` which runs if DB empty)
+- Unit tests: scaffold a few basic tests for approval service (optional)
+- Logs: Keep server logs minimal and readable (e.g., `Server started on :8080`, `User marc created (role: Manager)`)
+
+Helpful Libraries / versions to include:
+- Server:
+  - express, mongoose, bcrypt, jsonwebtoken, multer, exceljs, pdfkit, axios, dotenv, cors, nodemailer (optional), nodemon (dev)
+- Client:
+  - react, react-dom, react-router-dom, axios, tailwindcss, postcss, autoprefixer, tesseract.js, framer-motion, @headlessui/react, @heroicons/react, react-table (tanstack)
+  
+Security & Replit tips:
+- Replit environment variables: add MONGO_URI and JWT_SECRET there (don’t commit `.env`)
+- Using MongoDB Atlas free tier keeps DB free
+- For OCR avoid heavy server CPU use — prefer client-side Tesseract.js or use smaller serverless OCR if available
+- Keep rate-limits on exchange API usage; add caching in server/services to reduce calls (cache rates for 1 hour)
+
+Output expectation:
+- Create full project scaffolding for server and client with comments, placeholder components, routes, and a working end-to-end flow for signup → create company → create users → submit expense (with OCR data) → approval chain with sequence + conditional rules → excel/pdf export.
+- Provide a `README.md` with step-by-step setup (including how to set up MongoDB Atlas) so that the app runs on Replit free tier using the ports specified (8080 & 8081).
+
+If generator supports it, generate:
+- Basic, working implementations for the most important flows:
+  - Auth (signup/login)
+  - Company creation from signup (fetch restcountries to get baseCurrency)
+  - Expense create with file upload endpoint + storing file locally + OCR integration on client
+  - Approval flow engine service with sample rule types (sequence, percentage, specific approver) and one example rule seeded
+  - Admin export endpoints (Excel & PDF)
+  - Frontend pages for signup/login, admin dashboard (user list), expense creation, approvals list
+- Also generate Tailwind + theme toggle + one finished Admin Dashboard page demonstrating both dark & light themes with animations.
+
+Remember: keep compute-light for Replit free tier — prefer client-side OCR, cache currency rates server-side, and keep background tasks minimal.
+
+--- End of prompt
