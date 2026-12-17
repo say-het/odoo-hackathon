@@ -1,6 +1,6 @@
 # FinFlow - Professional Expense Management System
 
-🎥 **[Watch Demo](https://www.youtube.com/watch?v=9AoT5fkzSAg)**
+🎥 **[Watch Demo](https://www.youtube.com/@hetmodi7348/videos)**
 
 🚀 **Full-stack MERN application** with hierarchical approval workflows, OCR receipt scanning, real-time currency conversion, and beautiful dark/light mode UI.
 
